@@ -593,77 +593,121 @@
    * EXAM  *
    *********/
   const Exam = (() => {
-    let form, selAsig, numQ, timeMin, shuffleEl, startBtn;
-    let cont, enunciadoEl, opcionesEl, matchingEl, feedbackEl, btnResp, btnSig, btnMark, progEl, timerEl, timebarEl, summaryEl, retryBtn;
+    let setupForm, subjectSel, numQ, timeInput, shuffleEl, startBtn, startAllBtn;
+    let areaEl, headerSubjectEl, enunciadoEl, opcionesEl, feedbackEl, btnResp, btnSig, btnMark, progEl, timerEl, timebarEl;
+    let summaryEl, sumScoreEl, sumTotalEl, sumPctEl, sumTimeEl, sumErrorsEl, retryBtn, resetBtn;
     let currentDeck = [], currentIndex = 0, currentQuestion = null, chosen = null, marked = new Set();
-    let timerId = null, endAt = 0, answers = [];
+    let timerId = null, endAt = 0, answers = [], examDurationMs = 0;
 
     function init() {
-      form = $("#exam-form");
-      selAsig = $("#exam-asignatura"); numQ = $("#exam-num-questions"); timeMin = $("#exam-time-min");
-      shuffleEl = $("#exam-shuffle"); startBtn = $("#exam-start");
-      cont = $("#exam-container"); enunciadoEl = $("#exam-enunciado"); opcionesEl = $("#exam-opciones"); matchingEl = $("#exam-matching");
-      feedbackEl = $("#exam-feedback"); btnResp = $("#btn-responder"); btnSig = $("#btn-siguiente"); btnMark = $("#btn-marcar");
-      progEl = $("#exam-progreso"); timerEl = $("#exam-timer"); timebarEl = $("#exam-timebar"); summaryEl = $("#exam-summary"); retryBtn = $("#btn-reintentar-falladas");
+      setupForm = $("#exam-setup");
+      subjectSel = $("#exam-subject");
+      numQ = $("#exam-count");
+      timeInput = $("#exam-time");
+      shuffleEl = $("#exam-shuffle");
+      startBtn = $("#btn-start-exam");
+      startAllBtn = $("#btn-start-all");
+      areaEl = $("#exam-area");
+      headerSubjectEl = $("#exam-asignatura");
+      enunciadoEl = $("#q-enunciado");
+      opcionesEl = $("#q-opciones");
+      feedbackEl = $("#q-feedback");
+      btnResp = $("#btn-answer");
+      btnSig = $("#btn-next");
+      btnMark = $("#btn-mark");
+      progEl = $("#exam-progress");
+      timerEl = $("#exam-timer");
+      timebarEl = $("#exam-timebar");
+      summaryEl = $("#exam-summary");
+      sumScoreEl = $("#sum-score");
+      sumTotalEl = $("#sum-total");
+      sumPctEl = $("#sum-pct");
+      sumTimeEl = $("#sum-time");
+      sumErrorsEl = $("#sum-errors");
+      retryBtn = $("#btn-retry-wrong");
+      resetBtn = $("#btn-exam-reset");
 
-      if (startBtn) startBtn.addEventListener("click", start);
-      if (btnResp) btnResp.addEventListener("click", responder);
-      if (btnSig) btnSig.addEventListener("click", siguiente);
-      if (btnMark) btnMark.addEventListener("click", () => {
+      startBtn?.addEventListener("click", () => start(false));
+      startAllBtn?.addEventListener("click", () => start(true));
+      btnResp?.addEventListener("click", responder);
+      btnSig?.addEventListener("click", siguiente);
+      btnMark?.addEventListener("click", () => {
         if (!currentQuestion) return;
         if (marked.has(currentQuestion.id)) { marked.delete(currentQuestion.id); Toast.show("Desmarcada", "info"); }
         else { marked.add(currentQuestion.id); Toast.show("Marcada para revisar", "info"); }
         updateFooter();
       });
-      if (retryBtn) retryBtn.addEventListener("click", reintentarFalladas);
+      retryBtn?.addEventListener("click", reintentarFalladas);
+      resetBtn?.addEventListener("click", resetUI);
+      if (opcionesEl) {
+        on(opcionesEl, "change", "input[name='opt']", (e, input) => { chosen = parseInt(input.value, 10); });
+      }
 
       refreshSelectors();
       resetUI();
     }
 
     function refreshSelectors() {
-      const sel = $("#exam-asignatura");
+      const sel = subjectSel || $("#exam-subject");
       if (!sel) return;
       const db = Store.getDB();
-      const asignaturas = Array.from(new Set(db.questions.map(q => q.asignatura))).sort();
-      sel.innerHTML = `<option value="">(todas)</option>` + asignaturas.map(a => `<option value="${a}">${a}</option>`).join("");
+      const asignaturas = Array.from(new Set(db.questions.map(q => q.asignatura).filter(Boolean))).sort();
+      const previous = sel.value;
+      sel.innerHTML = `<option value="">(Todas)</option>` + asignaturas.map(a => `<option value="${a}">${a}</option>`).join("");
+      if (previous && asignaturas.includes(previous)) sel.value = previous;
     }
 
-    function start(e) {
-      e?.preventDefault();
+    function start(useAllSubjects = false) {
       const db = Store.getDB();
       let pool = db.questions;
-      const asig = selAsig?.value || "";
-      const n = parseInt(numQ?.value || "10", 10) || 10;
-      const tmin = parseInt(timeMin?.value || "10", 10) || 10;
-      const doShuffle = !!(shuffleEl?.checked);
+      if (!pool.length) { Toast.show("No hay preguntas disponibles", "warn"); return; }
+
+      if (useAllSubjects && subjectSel) subjectSel.value = "";
+      const asig = subjectSel?.value?.trim() || "";
+      const requested = parseInt(numQ?.value || "10", 10) || 10;
+      const tminRaw = parseInt(timeInput?.value || "10", 10) || 10;
+      const tmin = Math.max(1, tminRaw);
+      const shuffleVal = (shuffleEl?.value || "Sí").toLowerCase();
+      const doShuffle = shuffleVal.startsWith("s");
 
       if (asig) pool = pool.filter(q => q.asignatura === asig);
       if (!pool.length) { Toast.show("No hay preguntas para esa asignatura", "warn"); return; }
+
+      const n = clamp(requested, 1, pool.length);
 
       currentDeck = [...pool];
       if (doShuffle) shuffle(currentDeck);
       currentDeck = currentDeck.slice(0, n);
 
       currentIndex = 0;
+      currentQuestion = null;
       answers = [];
       marked.clear();
-      endAt = Date.now() + tmin * 60 * 1000;
+      chosen = null;
+      examDurationMs = tmin * 60 * 1000;
+      endAt = Date.now() + examDurationMs;
       if (timerId) clearInterval(timerId);
       timerId = setInterval(tick, 200);
-      $("#exam-setup")?.setAttribute("hidden","hidden");
-      $("#exam-play")?.removeAttribute("hidden");
-      $("#exam-summary")?.setAttribute("hidden","hidden");
+      timerEl && (timerEl.textContent = fmt(examDurationMs));
+      if (timebarEl) timebarEl.style.width = "0%";
+      setupForm?.setAttribute("hidden", "hidden");
+      areaEl?.removeAttribute("hidden");
+      summaryEl?.setAttribute("hidden", "hidden");
+      if (headerSubjectEl) headerSubjectEl.textContent = asig || "Todas";
+      retryBtn && (retryBtn.disabled = true);
       renderQuestion();
     }
 
     function tick() {
+      const total = Math.max(1, examDurationMs || 1);
       const msLeft = Math.max(0, endAt - Date.now());
-      const total = Math.max(1, parseInt(timeMin?.value || "10",10) * 60 * 1000);
       timerEl && (timerEl.textContent = fmt(msLeft));
-      if (timebarEl) timebarEl.style.width = `${100 - Math.floor((msLeft/total)*100)}%`;
+      if (timebarEl) {
+        const consumed = Math.max(0, Math.min(100, 100 - Math.floor((msLeft / total) * 100)));
+        timebarEl.style.width = `${consumed}%`;
+      }
       if (msLeft === 0) {
-        clearInterval(timerId); timerId = null;
+        if (timerId) { clearInterval(timerId); timerId = null; }
         finish();
       }
     }
@@ -673,37 +717,39 @@
       currentQuestion = currentDeck[currentIndex];
       chosen = null;
       if (!currentQuestion) { finish(); return; }
-      progEl && (progEl.textContent = `${currentIndex+1}/${currentDeck.length}`);
-      enunciadoEl && (enunciadoEl.textContent = currentQuestion.enunciado);
+      progEl && (progEl.textContent = `${currentIndex + 1}/${currentDeck.length}`);
+      enunciadoEl && (enunciadoEl.textContent = currentQuestion.enunciado || "");
 
-      // Render options
-      opcionesEl && (opcionesEl.innerHTML = "");
-      matchingEl && (matchingEl.innerHTML = "");
+      if (opcionesEl) {
+        opcionesEl.innerHTML = "";
+      }
 
       if (currentQuestion.tipo === "mc" || currentQuestion.tipo === "vf") {
-        const opts = (currentQuestion.tipo === "mc") ? currentQuestion.opciones : ["Verdadero", "Falso"];
-        opcionesEl && (opcionesEl.innerHTML = opts.map((opt, idx) => `
-          <label class="opt">
-            <input type="radio" name="opt" value="${idx}" />
-            <span>${escapeHtml(opt)}</span>
-          </label>
-        `).join(""));
-        on(opcionesEl, "change", "input[name='opt']", (e, input) => { chosen = parseInt(input.value,10); });
+        const opts = currentQuestion.tipo === "mc" ? (currentQuestion.opciones || []) : ["Verdadero", "Falso"];
+        if (opcionesEl) {
+          opcionesEl.innerHTML = opts.map((opt, idx) => `
+            <label class="opt">
+              <input type="radio" name="opt" value="${idx}" />
+              <span>${escapeHtml(opt)}</span>
+            </label>
+          `).join("");
+        }
       } else if (currentQuestion.tipo === "matching") {
-        // Build matching UI: left terms + selects of right definitions
-        const terms = currentQuestion.opciones.map(p => p.termino);
-        const defs = currentQuestion.opciones.map(p => p.definicion);
-        // Shuffle defs for UI
+        const pairs = currentQuestion.opciones || [];
+        const terms = pairs.map(p => p.termino);
+        const defs = pairs.map(p => p.definicion);
         const defsShuf = [...defs]; shuffle(defsShuf);
-        matchingEl && (matchingEl.innerHTML = terms.map((t, i) => `
-          <div class="match-row">
-            <span class="term">${escapeHtml(t)}</span>
-            <select class="match-sel" data-term="${escapeHtml(t)}" aria-label="Definición para ${escapeHtml(t)}">
-              <option value="">— Elegir —</option>
-              ${defsShuf.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("")}
-            </select>
-          </div>
-        `).join(""));
+        if (opcionesEl) {
+          opcionesEl.innerHTML = terms.map(t => `
+            <div class="match-row">
+              <span class="term">${escapeHtml(t)}</span>
+              <select class="match-sel" data-term="${escapeHtml(t)}" aria-label="Definición para ${escapeHtml(t)}">
+                <option value="">— Elegir —</option>
+                ${defsShuf.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("")}
+              </select>
+            </div>
+          `).join("");
+        }
       }
       updateFooter();
     }
@@ -723,7 +769,7 @@
         userAnswer = chosen === 0 ? "V" : "F";
         correct = (currentQuestion.respuestas_correctas === userAnswer);
       } else if (currentQuestion.tipo === "matching") {
-        const selects = $$(".match-sel", matchingEl);
+        const selects = $$(".match-sel", opcionesEl);
         const pairs = selects.map(sel => ({ termino: sel.getAttribute("data-term"), definicion: sel.value })).filter(p => p.definicion);
         if (pairs.length !== selects.length) { Toast.show("Completá todas las parejas", "warn"); return; }
         userAnswer = pairs;
@@ -750,7 +796,7 @@
 
       // disable inputs
       $$("input[name='opt']", opcionesEl).forEach(i => i.disabled = true);
-      $$(".match-sel", matchingEl).forEach(s => s.disabled = true);
+      $$(".match-sel", opcionesEl).forEach(s => s.disabled = true);
 
       btnResp && (btnResp.disabled = true);
       btnSig && (btnSig.disabled = false);
@@ -766,67 +812,67 @@
     }
 
     function finish() {
-      $("#exam-play")?.setAttribute("hidden","hidden");
-      $("#exam-summary")?.removeAttribute("hidden");
-      clearInterval(timerId); timerId = null;
+      areaEl?.setAttribute("hidden", "hidden");
+      summaryEl?.removeAttribute("hidden");
+      if (timerId) { clearInterval(timerId); timerId = null; }
 
-      // calc stats
       const total = currentDeck.length;
       const corrects = answers.filter(a => a && a.correct).length;
-      const percent = total ? Math.round((corrects/total)*100) : 0;
-
-      // remaining time
+      const percent = total ? Math.round((corrects / total) * 100) : 0;
       const remainingMs = Math.max(0, endAt - Date.now());
-      const usedMs = Math.max(0, (parseInt(timeMin?.value||"10",10)*60*1000) - remainingMs);
+      const usedMs = Math.max(0, (examDurationMs || 0) - remainingMs);
 
-      // list wrongs
-      const wrongs = answers.map((a,i) => ({ idx:i, ans:a })).filter(x => x.ans && !x.ans.correct);
+      if (sumScoreEl) sumScoreEl.textContent = String(corrects);
+      if (sumTotalEl) sumTotalEl.textContent = String(total);
+      if (sumPctEl) sumPctEl.textContent = `${percent}%`;
+      if (sumTimeEl) sumTimeEl.textContent = `${fmt(usedMs)} (restante ${fmt(remainingMs)})`;
 
-      const tbl = wrongs.map(({idx, ans}) => {
-        const q = currentDeck[idx];
-        return `<tr>
-          <td>${idx+1}</td>
-          <td>${escapeHtml(q.enunciado)}</td>
-          <td>${formatUserAnswer(ans)}</td>
-          <td>${formatCorrectAnswer(q)}</td>
-          <td>${escapeHtml(q.justificacion||"—")}</td>
-        </tr>`;
-      }).join("");
-
-      summaryEl && (summaryEl.innerHTML = `
-        <h3>Resumen</h3>
-        <p>Puntaje: <strong>${corrects}/${total}</strong> (${percent}%)</p>
-        <p>Tiempo usado: <strong>${fmt(usedMs)}</strong> — Restante: <strong>${fmt(remainingMs)}</strong></p>
-        ${wrongs.length ? `
-          <h4>Preguntas falladas</h4>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>#</th><th>Pregunta</th><th>Tu respuesta</th><th>Correcta</th><th>Justificación</th></tr></thead>
-              <tbody>${tbl}</tbody>
-            </table>
-          </div>
-          <button id="btn-reintentar-falladas" class="btn">Reintentar solo falladas</button>
-        ` : `<p class="success">¡Excelente! No fallaste ninguna.</p>`}
-        <button id="btn-volver-setup" class="btn">Volver</button>
-      `);
-
-      $("#btn-volver-setup")?.addEventListener("click", () => {
-        $("#exam-summary")?.setAttribute("hidden","hidden");
-        $("#exam-setup")?.removeAttribute("hidden");
-      });
-      $("#btn-reintentar-falladas")?.addEventListener("click", reintentarFalladas);
+      const wrongs = answers.map((a, i) => ({ idx: i, ans: a })).filter(x => x.ans && !x.ans.correct);
+      if (sumErrorsEl) {
+        if (wrongs.length) {
+          const rows = wrongs.map(({ idx, ans }) => {
+            const q = currentDeck[idx];
+            return `<tr>
+              <td>${idx + 1}</td>
+              <td>${escapeHtml(q.enunciado)}</td>
+              <td>${formatUserAnswer(ans)}</td>
+              <td>${formatCorrectAnswer(q)}</td>
+              <td>${escapeHtml(q.justificacion || "—")}</td>
+            </tr>`;
+          }).join("");
+          sumErrorsEl.innerHTML = `
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>#</th><th>Pregunta</th><th>Tu respuesta</th><th>Correcta</th><th>Justificación</th></tr></thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          `;
+        } else {
+          sumErrorsEl.innerHTML = `<p class="success">¡Excelente! No fallaste ninguna.</p>`;
+        }
+      }
+      if (retryBtn) retryBtn.disabled = !wrongs.length;
     }
 
     function reintentarFalladas() {
-      const failedIdxs = answers.map((a,i)=>({a,i})).filter(x => x.a && !x.a.correct).map(x => x.i);
+      const failedIdxs = answers.map((a, i) => ({ a, i })).filter(x => x.a && !x.a.correct).map(x => x.i);
       if (!failedIdxs.length) { Toast.show("No hay falladas", "info"); return; }
       currentDeck = failedIdxs.map(i => currentDeck[i]);
       currentIndex = 0;
+      currentQuestion = null;
       answers = [];
       marked.clear();
-      endAt = Date.now() + (parseInt(timeMin?.value||"10",10) * 60 * 1000);
-      $("#exam-summary")?.setAttribute("hidden","hidden");
-      $("#exam-play")?.removeAttribute("hidden");
+      chosen = null;
+      examDurationMs = Math.max(1, parseInt(timeInput?.value || "10", 10) || 10) * 60 * 1000;
+      endAt = Date.now() + examDurationMs;
+      if (timerId) clearInterval(timerId);
+      timerId = setInterval(tick, 200);
+      timerEl && (timerEl.textContent = fmt(examDurationMs));
+      if (timebarEl) timebarEl.style.width = "0%";
+      summaryEl?.setAttribute("hidden", "hidden");
+      areaEl?.removeAttribute("hidden");
+      retryBtn && (retryBtn.disabled = true);
       renderQuestion();
     }
 
@@ -851,14 +897,40 @@
     }
 
     function resetUI() {
-      $("#exam-setup")?.removeAttribute("hidden");
-      $("#exam-play")?.setAttribute("hidden","hidden");
-      $("#exam-summary")?.setAttribute("hidden","hidden");
+      setupForm?.removeAttribute("hidden");
+      areaEl?.setAttribute("hidden", "hidden");
+      summaryEl?.setAttribute("hidden", "hidden");
       if (timerId) { clearInterval(timerId); timerId = null; }
+      currentDeck = [];
+      currentIndex = 0;
+      currentQuestion = null;
+      answers = [];
+      marked.clear();
+      chosen = null;
+      if (timebarEl) timebarEl.style.width = "0%";
+      if (timerEl) timerEl.textContent = "00:00";
+      if (feedbackEl) feedbackEl.innerHTML = "";
+      btnResp && (btnResp.disabled = false);
+      btnSig && (btnSig.disabled = true);
+      if (btnMark) {
+        btnMark.textContent = "Marcar";
+        btnMark.setAttribute("aria-pressed", "false");
+      }
+      if (headerSubjectEl) headerSubjectEl.textContent = "—";
+      progEl && (progEl.textContent = "0/0");
+      retryBtn && (retryBtn.disabled = true);
+      if (sumScoreEl) sumScoreEl.textContent = "0";
+      if (sumTotalEl) sumTotalEl.textContent = "0";
+      if (sumPctEl) sumPctEl.textContent = "0%";
+      if (sumTimeEl) sumTimeEl.textContent = "—";
+      if (sumErrorsEl) sumErrorsEl.innerHTML = "";
     }
 
     function updateFooter() {
-      btnMark && (btnMark.textContent = marked.has(currentQuestion?.id) ? "Desmarcar" : "Marcar");
+      if (!btnMark) return;
+      const isMarked = marked.has(currentQuestion?.id);
+      btnMark.textContent = isMarked ? "Desmarcar" : "Marcar";
+      btnMark.setAttribute("aria-pressed", isMarked ? "true" : "false");
     }
 
     function shuffle(a) {
