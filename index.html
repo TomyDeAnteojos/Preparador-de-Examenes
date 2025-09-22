@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StudyBuddy — App de Estudio Offline</title>
+  <meta name="description" content="App de estudio 100% offline: importar CSV, banco, examen con feedback, flashcards, backup, temas.">
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>">
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+  <header class="app-header" role="banner">
+    <h1>StudyBuddy <span class="badge">Offline</span></h1>
+    <nav aria-label="Secciones principales">
+      <ul class="tabs" role="tablist">
+        <li><button role="tab" id="tabbtn-cargar" class="tab current" aria-selected="true" aria-controls="tab-cargar" data-tab="cargar">Cargar</button></li>
+        <li><button role="tab" id="tabbtn-banco" class="tab" aria-controls="tab-banco" data-tab="banco">Banco</button></li>
+        <li><button role="tab" id="tabbtn-examen" class="tab" aria-controls="tab-examen" data-tab="examen">Examen</button></li>
+        <li><button role="tab" id="tabbtn-flashcards" class="tab" aria-controls="tab-flashcards" data-tab="flashcards">Flashcards</button></li>
+        <li><button role="tab" id="tabbtn-config" class="tab" aria-controls="tab-config" data-tab="config">Configuración</button></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- CARGAR -->
+    <section id="tab-cargar" class="view visible" role="tabpanel" aria-labelledby="tabbtn-cargar">
+      <h2>Importar datos (CSV)</h2>
+      <div class="grid two">
+        <article class="card">
+          <h3>Preguntas (CSV)</h3>
+          <details>
+            <summary>Formato requerido</summary>
+            <p><strong>Cabeceras (orden exacto):</strong><br>
+            <code>id,asignatura,tipo,enunciado,opciones,respuestas_correctas,justificacion,dificultad,etiquetas</code></p>
+            <ul>
+              <li><b>tipo</b>: <code>mc</code> (multiple), <code>vf</code> (verdadero/falso), <code>matching</code> (unir).</li>
+              <li><b>opciones</b>: <em>mc</em> separar por <code>||</code>; <em>vf</em> usar <code>Verdadero||Falso</code> o vacío; <em>matching</em> usar <code>termino=>definicion</code> separados por <code>||</code>.</li>
+              <li><b>respuestas_correctas</b>: <em>mc</em> índices 0-based o letras <code>A|C</code>; <em>vf</em> <code>V</code> o <code>F</code>; <em>matching</em> pares <code>termino=>definicion</code>.</li>
+            </ul>
+            <p>Ver ejemplos en <a href="preguntas.csv" download>preguntas.csv</a>.</p>
+          </details>
+          <div class="import-controls">
+            <input type="file" id="file-questions" accept=".csv,text/csv" aria-label="Archivo CSV de preguntas">
+            <div class="radio-row">
+              <label><input type="radio" name="q-import-mode" value="append" checked> Agregar (append)</label>
+              <label><input type="radio" name="q-import-mode" value="replace"> Reemplazar (sobrescribir)</label>
+            </div>
+            <button id="btn-import-questions" class="btn">Importar preguntas</button>
+          </div>
+          <pre id="log-questions" class="log" aria-live="polite"></pre>
+        </article>
+
+        <article class="card">
+          <h3>Flashcards (CSV)</h3>
+          <details>
+            <summary>Formato requerido</summary>
+            <p><strong>Cabeceras (orden exacto):</strong><br>
+            <code>id,asignatura,frente,dorso,explicacion,etiquetas</code></p>
+            <p>Ver ejemplos en <a href="flashcards.csv" download>flashcards.csv</a>.</p>
+          </details>
+          <div class="import-controls">
+            <input type="file" id="file-flashcards" accept=".csv,text/csv" aria-label="Archivo CSV de flashcards">
+            <div class="radio-row">
+              <label><input type="radio" name="f-import-mode" value="append" checked> Agregar (append)</label>
+              <label><input type="radio" name="f-import-mode" value="replace"> Reemplazar (sobrescribir)</label>
+            </div>
+            <button id="btn-import-flashcards" class="btn">Importar flashcards</button>
+          </div>
+          <pre id="log-flashcards" class="log" aria-live="polite"></pre>
+        </article>
+      </div>
+
+      <aside class="tip">
+        <p>¿Sin datos aún? Probá con los ejemplos: <a href="preguntas.csv" download>preguntas.csv</a> y <a href="flashcards.csv" download>flashcards.csv</a>.</p>
+      </aside>
+    </section>
+
+    <!-- BANCO -->
+    <section id="tab-banco" class="view" role="tabpanel" aria-labelledby="tabbtn-banco">
+      <h2>Banco de preguntas y flashcards</h2>
+      <div class="filters">
+        <label>Asignatura <select id="bank-filter-subject"><option value="">Todas</option></select></label>
+        <label>Tipo <select id="bank-filter-type">
+          <option value="">Todos</option>
+          <option value="mc">Multiple Choice</option>
+          <option value="vf">Verdadero/Falso</option>
+          <option value="matching">Matching</option>
+          <option value="flashcard">Flashcards</option>
+        </select></label>
+        <label>Dificultad <select id="bank-filter-difficulty">
+          <option value="">Todas</option>
+          <option value="facil">Fácil</option>
+          <option value="media">Media</option>
+          <option value="dificil">Difícil</option>
+        </select></label>
+        <label>Búsqueda <input id="bank-search" type="search" placeholder="Texto o etiquetas..." /></label>
+      </div>
+
+      <div class="bank-wrap">
+        <table class="table" aria-describedby="bank-count">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Asignatura</th>
+              <th>Tipo</th>
+              <th>Dificultad</th>
+              <th>Enunciado / Frente</th>
+              <th>Etiquetas</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="bank-tbody"></tbody>
+        </table>
+        <div class="pagination" role="navigation" aria-label="Paginación">
+          <button id="bank-prev" class="btn" disabled>Anterior</button>
+          <span id="bank-page" aria-live="polite">1</span>
+          <button id="bank-next" class="btn" disabled>Siguiente</button>
+          <span id="bank-count"></span>
+        </div>
+      </div>
+
+      <!-- Edit dialog -->
+      <dialog id="edit-dialog" aria-label="Editar elemento del banco">
+        <form method="dialog" id="edit-form">
+          <h3>Editar</h3>
+          <p class="muted">Modificá los campos y guardá.</p>
+          <div class="form-grid">
+            <label>ID <input name="id" required /></label>
+            <label>Asignatura <input name="asignatura" required /></label>
+            <label>Tipo
+              <select name="tipo" required>
+                <option value="mc">mc</option>
+                <option value="vf">vf</option>
+                <option value="matching">matching</option>
+                <option value="flashcard">flashcard</option>
+              </select>
+            </label>
+            <label>Enunciado / Frente <textarea name="enunciado" rows="3" required></textarea></label>
+            <label>Opciones / Dorso <textarea name="opciones" rows="3" placeholder="mc: 'A||B||C' • matching: 't=>d||t2=>d2'"></textarea></label>
+            <label>Respuestas correctas <input name="respuestas" placeholder="mc: 0|2 o A|C • vf: V/F • matching: 't=>d||...'" /></label>
+            <label>Justificación <textarea name="justificacion" rows="2"></textarea></label>
+            <label>Dificultad
+              <select name="dificultad">
+                <option value="">(vacío)</option>
+                <option>facil</option>
+                <option>media</option>
+                <option>dificil</option>
+              </select>
+            </label>
+            <label>Etiquetas <input name="etiquetas" placeholder="sep. por |" /></label>
+          </div>
+          <menu>
+            <button value="cancel" class="btn ghost">Cancelar</button>
+            <button value="save" class="btn">Guardar</button>
+          </menu>
+        </form>
+      </dialog>
+    </section>
+
+    <!-- EXAMEN -->
+    <section id="tab-examen" class="view" role="tabpanel" aria-labelledby="tabbtn-examen">
+      <h2>Examen</h2>
+
+      <form id="exam-setup" class="card">
+        <div class="form-row">
+          <label>Asignatura <select id="exam-subject" required><option value="">(Elegir)</option></select></label>
+          <label>Nº preguntas <input id="exam-count" type="number" min="1" max="200" value="10"></label>
+          <label>Tiempo (min) <input id="exam-time" type="number" min="1" max="300" value="10"></label>
+          <label>Aleatorizar <select id="exam-shuffle"><option>Sí</option><option>No</option></select></label>
+        </div>
+        <div class="form-row">
+          <button class="btn" id="btn-start-exam" type="button">Iniciar</button>
+          <button class="btn ghost" id="btn-start-all" type="button" title="Usar todas las asignaturas">Todas las asignaturas</button>
+        </div>
+        <p class="muted">Default: 10 preguntas, 10 minutos. Feedback inmediato + justificación en cada respuesta.</p>
+      </form>
+
+      <section id="exam-area" hidden>
+        <header class="exam-header">
+          <div><strong>Asignatura:</strong> <span id="exam-asignatura">—</span></div>
+          <div class="time" aria-live="polite"><strong>Tiempo:</strong> <span id="exam-timer">00:00</span></div>
+          <div><strong>Progreso:</strong> <span id="exam-progress">0/0</span></div>
+        </header>
+        <div class="timebar"><div id="exam-timebar"></div></div>
+
+        <article id="question-card" class="card">
+          <div id="q-enunciado" class="q-enunciado"></div>
+          <div id="q-opciones" class="q-opciones"></div>
+          <div id="q-feedback" class="q-feedback" aria-live="assertive"></div>
+          <footer class="q-actions">
+            <button id="btn-answer" class="btn" type="button">Responder</button>
+            <button id="btn-next" class="btn ghost" type="button" disabled>Siguiente</button>
+            <button id="btn-mark" class="btn ghost" type="button" aria-pressed="false">Marcar</button>
+          </footer>
+        </article>
+      </section>
+
+      <section id="exam-summary" hidden class="card">
+        <h3>Resumen</h3>
+        <p><strong>Puntaje:</strong> <span id="sum-score">0</span> / <span id="sum-total">0</span> (<span id="sum-pct">0%</span>)</p>
+        <p><strong>Tiempo usado:</strong> <span id="sum-time">—</span></p>
+        <details>
+          <summary>Preguntas falladas (ver explicación)</summary>
+          <div id="sum-errors"></div>
+        </details>
+        <div class="form-row">
+          <button id="btn-retry-wrong" class="btn" type="button">Reintentar solo falladas</button>
+          <button id="btn-exam-reset" class="btn ghost" type="button">Volver a configuración</button>
+        </div>
+      </section>
+    </section>
+
+    <!-- FLASHCARDS -->
+    <section id="tab-flashcards" class="view" role="tabpanel" aria-labelledby="tabbtn-flashcards">
+      <h2>Flashcards</h2>
+      <div class="filters">
+        <label>Asignatura <select id="fc-filter-subject"><option value="">Todas</option></select></label>
+        <label>Etiquetas <input id="fc-filter-tags" placeholder="tag1|tag2 (opcional)"></label>
+        <label>Barajar <select id="fc-shuffle"><option>Sí</option><option>No</option></select></label>
+      </div>
+      <article class="flashcard card" id="flashcard" tabindex="0" aria-live="polite" aria-label="Flashcard frente/dorso">
+        <div class="fc-face" id="fc-face">Sin datos. Importá flashcards.</div>
+      </article>
+      <div class="form-row">
+        <button class="btn" id="btn-fc-know" type="button">Sé</button>
+        <button class="btn ghost" id="btn-fc-dont" type="button">No sé</button>
+        <button class="btn ghost" id="btn-fc-prev" type="button">Anterior</button>
+        <button class="btn" id="btn-fc-next" type="button">Siguiente</button>
+        <button class="btn ghost" id="btn-fc-flip" type="button" title="Espacio para voltear">Voltear</button>
+      </div>
+      <p class="muted">Atajo: barra espaciadora para voltear.</p>
+      <p><strong>Dominadas:</strong> <span id="fc-known">0</span>/<span id="fc-total">0</span> (<span id="fc-pct">0%</span>)</p>
+    </section>
+
+    <!-- CONFIG -->
+    <section id="tab-config" class="view" role="tabpanel" aria-labelledby="tabbtn-config">
+      <h2>Configuración</h2>
+      <div class="grid two">
+        <article class="card">
+          <h3>Tema</h3>
+          <div class="form-row">
+            <label>Color primario <input type="color" id="color-primary" value="#2563eb" /></label>
+            <label>Color secundario <input type="color" id="color-secondary" value="#10b981" /></label>
+            <label>Modo <select id="theme-mode"><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+          </div>
+          <button id="btn-save-theme" class="btn">Guardar tema</button>
+        </article>
+
+        <article class="card">
+          <h3>Almacenamiento</h3>
+          <p>Elegí dónde guardar tus datos:</p>
+          <label><input type="radio" name="storage" value="local" checked> LocalStorage (simple)</label><br>
+          <label><input type="radio" name="storage" value="idb"> IndexedDB (gran volumen)</label>
+          <div class="form-row">
+            <button id="btn-apply-storage" class="btn">Aplicar</button>
+          </div>
+          <p id="storage-status" class="muted">—</p>
+        </article>
+
+        <article class="card">
+          <h3>Backup</h3>
+          <div class="form-row">
+            <button id="btn-export" class="btn">Exportar JSON</button>
+            <input type="file" id="file-restore" accept=".json,application/json" />
+            <button id="btn-import" class="btn ghost">Importar JSON</button>
+          </div>
+          <p class="muted">Incluye preguntas, flashcards y preferencias.</p>
+        </article>
+
+        <article class="card">
+          <h3>Offline</h3>
+          <p>Estado Service Worker: <strong id="sw-state">no registrado</strong></p>
+          <p class="muted">Los archivos principales se cachean para uso 100% offline.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js" defer></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', async () => {
+        try {
+          const reg = await navigator.serviceWorker.register('sw.js');
+          document.getElementById('sw-state').textContent = 'registrado';
+          console.log('SW registrado', reg);
+        } catch (e) {
+          console.warn('SW fallo', e);
+        }
+      });
+    }
+  </script>
+</body>
+</html>

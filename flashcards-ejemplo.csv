@@ -1,0 +1,16 @@
+id,asignatura,frente,dorso,explicacion,etiquetas
+101,Seguridad Física,Mantrap,Acceso por compartimentos secuenciales,Evita tailgating y controla un ingreso a la vez.,control_acceso|físico
+102,Seguridad Física,CCTV,Sistema de videovigilancia para monitoreo continuo,Disuade y ayuda en investigación post-incidente.,monitoreo|video
+103,Seguridad Física,UPS,Suministro ininterrumpido de energía,Protege contra cortes y variaciones de tensión.,energía|continuidad
+104,Redes,Modelo OSI,"7 capas: F, E, R, T, S, P, A","Mnemotecnia: **F**ísica, **E**nlace, **R**ed, **T**ransporte, **S**esión, **P**resentación, **A**plicación.",osi|capas
+105,Redes,IP (Capa),Capa 3 (Red),"Enrutamiento entre redes, direccionamiento lógico.",ip|capa3
+106,Criptografía,AES,Algoritmo de cifrado simétrico,"Rápido, soporta 128/192/256 bits.",crypto|simetrico
+107,Criptografía,RSA,Criptografía asimétrica,"Clave pública/privada, usado en TLS, firmas.",crypto|asimetrico|rsa
+108,Sistemas Operativos,Kernel,Núcleo del SO que gestiona recursos,"Planificación CPU, memoria, I/O, drivers.",kernel|so
+109,Sistemas Operativos,ps,Lista procesos activos,Útil para diagnóstico y monitoreo.,linux|procesos
+110,Bases de Datos,SELECT,Consulta datos de tablas,Cláusulas WHERE/ORDER/GROUP para refinar.,sql|query
+111,Desarrollo Seguro,Menor privilegio,Otorgar solo lo necesario,Minimiza impacto de compromisos.,principios|seguridad
+112,Redes,HTTPS,HTTP seguro sobre TLS,Cifra tráfico y autentica servidor.,tls|web
+113,Seguridad Física,Tailgating,Ingreso no autorizado aprovechando otra persona,"Se mitiga con mantrap, molinetes y guardias.",amenazas|acceso
+114,Criptografía,Hash (SHA-256),Salida fija que representa datos,Verificación de integridad; no reversible.,hash|integridad
+115,Redes,SSH,Protocolo seguro de administración remota,"Puerto 22 por defecto, cifrado fuerte.",ssh|admin

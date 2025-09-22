@@ -1,0 +1,16 @@
+id,asignatura,tipo,enunciado,opciones,respuestas_correctas,justificacion,dificultad,etiquetas
+1,Seguridad Física,mc,¿Cuál enuncia correctamente? El mantenimiento concurrente permite trabajos sin interrumpir servicios críticos,A) Permite trabajos sin interrumpir||B) No pertenece a controles físicos||C) Es exclusivo de seguridad lógica||D) Solo RR.HH.,0,Propio de diseños resilientes.,media,mantenimiento|operaciones
+2,Seguridad Física,vf,Las cerraduras biométricas eliminan la necesidad de políticas de acceso,,F,Las políticas siguen siendo necesarias por auditoría y excepciones.,facil,biometría
+3,Seguridad Física,matching,Unir término con significado,CCTV=>Videovigilancia||UPS=>Energía ininterrumpida||Mantrap=>Control secuencial,CCTV=>Videovigilancia||UPS=>Energía ininterrumpida||Mantrap=>Control secuencial,—,media,físico|infraestructura
+4,Redes,mc,¿En qué capa del modelo OSI opera el protocolo IP?,A) Física||B) Enlace de Datos||C) Red||D) Transporte,2,IP es un protocolo de **capa 3 (Red)**.,facil,OSI|IP|capa3
+5,Redes,vf,TCP es un protocolo orientado a conexión,,V,TCP establece conexión (three-way handshake) antes de transmitir.,facil,TCP
+6,Criptografía,mc,¿Cuál de los siguientes es un algoritmo de cifrado **simétrico**?,A) AES||B) RSA||C) ECC||D) Diffie-Hellman,0,AES es simétrico; RSA/ECC son asimétricos y DH es un intercambio de claves.,media,crypto|simetrico|AES
+7,Criptografía,vf,SHA-256 es una función de hash y no cifra datos,,V,Hash ≠ cifrado: produce huellas unidireccionales.,facil,hash|SHA-256
+8,Sistemas Operativos,mc,"En GNU/Linux, ¿qué comando muestra procesos en ejecución?",A) ps||B) ls||C) cd||D) grep,0,El comando `ps` lista procesos.,facil,linux|procesos|ps
+9,Sistemas Operativos,vf,El kernel es responsable de la planificación de CPU,,V,El kernel planifica y asigna CPU a procesos/hilos.,facil,kernel|CPU
+10,Seguridad Física,mc,¿Qué control físico reduce el **tailgating**?,A) CCTV||B) Mantrap||C) IDS||D) WAF,1,El **mantrap** controla un ingreso a la vez y evita el tailgating.,media,control_acceso|tailgating
+11,Seguridad Física,mc,¿Qué describe mejor a una **UPS**?,A) Generador diésel||B) Fuente ininterrumpida||C) Control de acceso||D) Climatización,1,UPS = suministro **ininterrumpido** de energía.,facil,UPS|energía
+12,Seguridad Física,matching,Relacionar concepto con descripción,PoE=>Energía por Ethernet||Cerradura magnética=>Control eléctrico||Torniquete=>Control de paso,PoE=>Energía por Ethernet||Cerradura magnética=>Control eléctrico||Torniquete=>Control de paso,—,media,físico|acceso|poe
+13,Bases de Datos,mc,¿Qué sentencia **SQL** se usa para consultar datos?,A) INSERT||B) UPDATE||C) SELECT||D) DELETE,2,SELECT recupera filas/columnas de tablas.,facil,sql|select
+14,Desarrollo Seguro,vf,El principio de **menor privilegio** limita el acceso a lo estrictamente necesario,,V,Reduce superficie de ataque y daño potencial.,facil,cis|principios
+15,Redes,matching,Unir protocolo con puerto por defecto,HTTP=>80||HTTPS=>443||SSH=>22,HTTP=>80||HTTPS=>443||SSH=>22,Puertos IANA bien conocidos.,facil,puertos|IANA|protocolos
